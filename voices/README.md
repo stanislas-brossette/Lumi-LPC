@@ -7,7 +7,7 @@ Cette banque contient 329 unités : les 21 consonnes, les 14 voyelles et leurs
 Le modèle `fr_FR-siwis-medium` de Piper a généré chaque unité depuis
 ses phonèmes. Depuis la correction 0.2.1, les six consonnes explosives isolées
 /p b t d k g/ sont extraites d'une phrase française porteuse, plutôt que
-synthétisées seules. La passe 0.4.3 remplace aussi dix consonnes isolées après comparaison en contexte. Sept utilisent un appui /ø/ coupé avant la voyelle ; /ɲ/ et /j/ gardent un contexte /a/. /ŋ/ utilise exceptionnellement eSpeak NG, signalé à l’écran ; /ɥ/ reste à confirmer. Les 319 autres extraits sont conservés. Le navigateur assemble les extraits avec un temps de transition
+synthétisées seules. La passe 0.4.3 a aussi remplacé dix consonnes isolées après comparaison en contexte. Sept utilisaient un appui /ø/ coupé avant la voyelle. /ɲ/ et /j/ gardent un contexte /a/. La version 0.4.9 extrait le /ŋ/ de « Le parking a fermé » avec Siwis. /ɥ/ reste à confirmer. Le navigateur assemble les extraits avec un temps de transition
 et d'observation, sans exécuter de modèle neuronal et sans service vocal distant.
 Les fichiers sont inclus dans le cache hors ligne. eSpeak reste le phonétiseur
 et la voix de secours si la banque ne peut pas être chargée.
@@ -122,3 +122,10 @@ nouvelle synthèse (après `--apply-reviewed-consonants` si régénération comp
 
 Le moteur Python reste un outil de préparation ; le site distribue uniquement
 la banque audio. Cette passe ne change pas la phonétisation de la phrase.
+
+La version 0.4.9 remplace l’extrait eSpeak du /ŋ/ isolé par une coupe Siwis de
+125 ms, après un premier essai de 48 ms jugé trop court à l’écoute. Le modèle
+synthétise « Le parking a fermé » avec `length_scale=2.4`. La coupe part du
+début prédit du /ŋ/ final de « parking » et s’arrête avant la voyelle
+suivante. Les 328 autres extraits sont conservés. Pour reproduire la coupe
+dans une banque existante, passer `--repair-key ŋ` au générateur.

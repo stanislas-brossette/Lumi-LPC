@@ -13,12 +13,18 @@ const bank = readVoiceBank(manifest, buffer);
 const pcm = wav => new Int16Array(wav.buffer, wav.byteOffset + 44, (wav.length - 44) / 2);
 
 // Later targeted repairs are substituted only when reconstructing older baselines.
-// The current three clips and the other 326 units are checked together below.
 const extraBefore=JSON.parse(readFileSync('tests/fixtures/voice-extraordinaire-before.json'));
 const extraWav=readFileSync('tests/fixtures/voice-extraordinaire-before.wav');
+const consonantFixture=JSON.parse(readFileSync('tests/fixtures/voice-stops-before.json'));
+const consonantWav=readFileSync('tests/fixtures/voice-stops-before.wav');
+const archivedNg=consonantFixture.keys['pass-after-ŋ'];
+const previousNg=consonantWav.subarray(44+archivedNg.start*2,44+(archivedNg.start+archivedNg.length)*2);
+function beforeNg(ipa,current){
+ return ipa==='ŋ'?previousNg:current;
+}
 function beforeExtra(ipa,current){
  const e=extraBefore.keys[ipa];
- return e?extraWav.subarray(44+e.start*2,44+(e.start+e.length)*2):current;
+ return e?extraWav.subarray(44+e.start*2,44+(e.start+e.length)*2):beforeNg(ipa,current);
 }
 
 test('neural bank covers every LPC sound and CV without extra or missing units', () => {
@@ -46,8 +52,8 @@ test('neural montage keeps the exact keys, repeats, clock, vowel marks and isola
   const keys = ['pa', 'pa', 'bɔ̃', 'ʒu', 'ʁ', 'ɥi', 'œ̃', 'ŋ'].map(s => byIpa[s]);
   const packet = synthesizeKeysWithBank(keys, bank, encodeWav);
   assert.equal(packet.keys, keys);
-  assert.equal(packet.voice, 'Piper · Siwis + eSpeak NG');
-  assert.match(packet.warning, /ŋ.*eSpeak/);
+  assert.equal(packet.voice, 'Piper · Siwis');
+  assert.equal(packet.warning, '');
   assert.equal(packet.clips.length, keys.length);
   assert.ok(packet.slotDuration >= 1.2);
   assert.deepEqual(packet.clips[0], packet.clips[1]);
@@ -131,6 +137,7 @@ test('the consonant pass preserves all other units and reproduces the archived c
   for(const [ipa,entry] of Object.entries(manifest.keys)){
     const sample=bank.samples.subarray(entry.start,entry.start+entry.length);
     if(changed.has(ipa)){
+      if(ipa==='ŋ')continue; // Superseded by the Siwis cut, tested below.
       const saved=meta.keys['pass-after-'+ipa];
       assert.deepEqual(sample,archive.samples.subarray(saved.start,saved.start+saved.length),ipa);
       assert.equal(entry.vowel,null);
@@ -144,9 +151,41 @@ test('the consonant pass preserves all other units and reproduces the archived c
     }else hash.update(beforeExtra(ipa,new Uint8Array(sample.buffer,sample.byteOffset,sample.byteLength)));
   }
   assert.equal(hash.digest('hex'),report.unmodifiedPcmSha256,'319 units must remain bit-identical');
-  const ng=inventory.filter(k=>k.ipa==='ŋ');
-  const packet=synthesizeKeysWithBank(ng,bank,encodeWav);
-  assert.equal(packet.voice,'eSpeak NG');assert.match(packet.warning,/ŋ.*eSpeak/);
+});
+
+test('isolated /ŋ/ uses a voiced Siwis coda in both playback modes',()=>{
+ const entry=manifest.keys['ŋ'];
+ assert.equal(entry.source,'carrier');
+ assert.match(entry.phonemes,/paʁkˈiŋ a/);
+ assert.equal(entry.vowel,null);
+ assert.equal(entry.sourceEnd-entry.sourceStart,entry.length);
+ const clip=bank.samples.subarray(entry.start,entry.start+entry.length);
+ assert.notDeepEqual(wav.subarray(44+entry.start*2,44+(entry.start+entry.length)*2),previousNg);
+ assert.ok(entry.end>=.12&&entry.end<.15,'retain an audible coda instead of the earlier 48 ms cut');
+ const lastVoicedPortion=clip.subarray(Math.round(.075*bank.sampleRate),Math.round(.115*bank.sampleRate));
+ const rms=Math.sqrt(lastVoicedPortion.reduce((sum,s)=>sum+s*s,0)/lastVoicedPortion.length);
+ assert.ok(rms>.04*32768,'the added tail must contain audible sound');
+ const minLag=Math.round(bank.sampleRate/320),maxLag=Math.round(bank.sampleRate/200);
+ const voicing=Math.max(...Array.from({length:maxLag-minLag+1},(_,index)=>{
+  const lag=minLag+index;
+  let dot=0,energy=0,shiftedEnergy=0;
+  for(let i=0;i<lastVoicedPortion.length-lag;i++){
+   const a=lastVoicedPortion[i],b=lastVoicedPortion[i+lag];
+   dot+=a*b;energy+=a*a;shiftedEnergy+=b*b;
+  }
+  return dot/Math.sqrt(energy*shiftedEnergy);
+ }));
+ assert.ok(voicing>.7,'the extended tail must stay voiced');
+ const keys=['pa','ʁ','ki','ŋ'].map(ipa=>inventory.find(key=>key.ipa===ipa));
+ for(const mode of ['didactic','natural']){
+  const packet=synthesizeKeysWithBank(keys,bank,encodeWav,mode);
+  assert.equal(packet.voice,'Piper · Siwis');
+  assert.equal(packet.warning,'');
+  const audio=pcm(packet.clips.at(-1)),lead=Math.round(packet.soundOffset*bank.sampleRate);
+  const fade=Math.round(.005*bank.sampleRate);
+  assert.ok(clip.subarray(fade,clip.length-fade).every((s,i)=>s===audio[lead+fade+i]),
+   'the player preserves the Siwis excerpt between its edge fades');
+ }
 });
 
 test('/pa/ keeps the closure before the vowel and changes no other audio unit',()=>{
@@ -217,7 +256,7 @@ test('the extraordinaire repair retains /tɛ/ closure, cuts /ʁ/ before its supp
  const hash=createHash('sha256');
  for(const [ipa,e] of Object.entries(manifest.keys))if(!extraBefore.keys[ipa]){
   const sample=bank.samples.subarray(e.start,e.start+e.length);
-  hash.update(new Uint8Array(sample.buffer,sample.byteOffset,sample.byteLength));
+  hash.update(beforeNg(ipa,new Uint8Array(sample.buffer,sample.byteOffset,sample.byteLength)));
  }
  assert.equal(hash.digest('hex'),extraBefore.unmodifiedPcmSha256,'326 other units unchanged');
 });

@@ -81,7 +81,8 @@ def generate(model, output, audit_dir=None, repair_existing=False, repair_keys=N
         raise ValueError('Unknown repair keys')
     for key in keys:
         c, v = key['c'], key['v']
-        contextual = (c in {'p', 'b', 't', 'd', 'k', 'g'} and not v) or key['ipa'] in {'to', 'pa', 'y'}
+        isolated_ng = key['ipa'] == 'ŋ'
+        contextual = (c in {'p', 'b', 't', 'd', 'k', 'g'} and not v) or key['ipa'] in {'to', 'pa', 'y', 'ŋ'}
         if previous is not None and key['ipa'] not in selected:
             entry = previous['keys'][key['ipa']].copy()
             pcm = previous_audio[entry['start']:entry['start'] + entry['length']].copy()
@@ -98,13 +99,19 @@ def generate(model, output, audit_dir=None, repair_existing=False, repair_keys=N
         carrier = ('ʒə dˈi ' if v else 'ʒə dˈi a') if contextual else ''
         unit = consonant + ('ˈ' + v if v else '')
         suffix = (' .' if v else 'ˈa .') if contextual else ''
+        if isolated_ng:
+            # Use the final /ŋ/ of « parking » before a vowel.
+            carrier, suffix = 'lə paʁkˈi', ' a fɛʁmˈe .'
         prefix = carrier + consonant + ('ˈ' if v else '')
         phonemes = list(carrier + unit + suffix)
         for p in phonemes:
             if p not in voice.config.phoneme_id_map:
                 raise ValueError(f'Unmapped phoneme: {p}')
         ids = voice.phonemes_to_ids(phonemes)
-        unit_config = SynthesisConfig(length_scale=2.0, noise_scale=0.667, noise_w_scale=0.8) if key['ipa'] == 'y' else config
+        unit_config = config
+        if key['ipa'] == 'y' or isolated_ng:
+            length_scale = 2.4 if isolated_ng else 2.0
+            unit_config = SynthesisConfig(length_scale=length_scale, noise_scale=0.667, noise_w_scale=0.8)
         samples, durations = voice.phoneme_ids_to_audio(ids, unit_config, include_alignments=True)
         if durations is None or len(durations) != len(ids) or sum(durations) != len(samples):
             raise ValueError(f'Missing or inconsistent model alignment for {key["ipa"]}')
@@ -125,6 +132,11 @@ def generate(model, output, audit_dir=None, repair_existing=False, repair_keys=N
             # onset 60 ms before it and remove the last 25 ms of vocal fry.
             start = max(0, target_start - round(0.060 * rate))
             end = target_end - round(0.025 * rate)
+        if isolated_ng:
+            # Keep the voiced nasal through its steady portion. The predicted
+            # end extends into the following /a/ in this carrier.
+            start = target_start
+            end = min(target_end, start + round(0.125 * rate))
         # Trim only outside the extracted unit, leaving 12 ms around audible data.
         # The low threshold preserves weak fricatives and plosive releases.
         active = np.flatnonzero(np.abs(samples[start:end]) > 0.001)
@@ -151,7 +163,7 @@ def generate(model, output, audit_dir=None, repair_existing=False, repair_keys=N
         clip = samples[start:end].copy()
         # Moderate normalization; do not amplify near-silence into a loud buzz.
         peak = float(np.max(np.abs(clip)))
-        clip *= min(2.0, 0.85 / peak)
+        clip *= min(1.0 if isolated_ng else 2.0, 0.85 / peak)
         fade = min(round(0.003 * rate), len(clip) // 2)
         clip[:fade] *= np.linspace(0, 1, fade)
         clip[-fade:] *= np.linspace(1, 0, fade)
@@ -165,6 +177,9 @@ def generate(model, output, audit_dir=None, repair_existing=False, repair_keys=N
             entries[key['ipa']]['cropMethod'] = '60 ms pre-roll and 25 ms tail trim'
         if key['ipa'] == 'pa':
             entries[key['ipa']]['vowelMethod'] = 'energy rise after preserved closure'
+        if isolated_ng:
+            entries[key['ipa']]['lengthScale'] = 2.4
+            entries[key['ipa']]['cropMethod'] = '125 ms from the aligned coda onset, before the following vowel'
         if audit_dir:
             audit_dir.mkdir(parents=True, exist_ok=True)
             with wave.open(str(audit_dir / f'{len(entries):03}.wav'), 'wb') as wav:
@@ -185,7 +200,7 @@ def generate(model, output, audit_dir=None, repair_existing=False, repair_keys=N
         'generator': 'piper-tts 1.8.0', 'seed': 42,
         'lengthScale': 1.1, 'noiseScale': 0.667, 'noiseWScale': 0.8,
         'alignment': 'Piper model durations with targeted carrier extraction; /y/ boundaries adjusted against contextual audio',
-        'method': 'Isolated units with targeted contextual repairs v4',
+        'method': previous.get('method', 'Isolated units with targeted contextual repairs v4') if previous else 'Isolated units with targeted contextual repairs v4',
         'repairBaseSha256': base_hash,
         'keys': entries,
     }
