@@ -71,7 +71,37 @@ details.bottom-note{padding:16px 0 30px}details.bottom-note summary{font-size:12
 .sounds-intro p{color:var(--muted);font-size:14px;line-height:1.6}.sounds-intro .ref-title{margin-bottom:8px}.sounds-layout{display:grid;grid-template-columns:minmax(0,1fr) minmax(320px,.9fr);gap:22px;align-items:start;margin-bottom:28px}.sounds-library{padding:20px}.sound-filters{display:grid;grid-template-columns:1fr 1fr;gap:12px}.sound-filters input,.sound-filters select{width:100%;min-width:0;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:10px;color:var(--ink);font-size:16px}.sound-grid{max-height:620px;overflow-y:auto;overscroll-behavior:contain;padding:3px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.sound-choice{border:1px solid var(--line);border-radius:11px;min-height:72px;padding:10px 4px;background:transparent}.sound-choice strong,.sound-choice span{display:block}.sound-choice strong{font-family:"DejaVu Sans",Arial,sans-serif;font-size:20px;font-weight:500}.sound-choice span{font-size:12px;margin-top:6px}.sound-choice[aria-pressed="true"]{background:var(--green);border-color:var(--green);color:white}.sound-detail{padding:18px;position:sticky;top:16px}.sound-detail-head{display:flex;align-items:center;gap:14px}.sound-detail-head h3{font:36px Georgia,serif;margin:0}.sound-detail-head p{font-size:13px;color:var(--muted);margin:0}.sound-detail .stage{margin:14px 0 0}.sound-detail .stage svg{max-height:310px}.sound-description{font-size:12px;color:var(--muted);line-height:1.6;margin:12px 0}.sound-example{border-top:1px solid var(--line);padding-top:14px}.sound-example p{margin-bottom:8px}.sound-example strong{font:28px Georgia,serif}.sound-example mark{background:#f6e1d3;color:var(--ink);border-radius:4px;padding:0 2px}.sound-example span:not(.field-label){font-size:16px;color:var(--muted)}.sound-actions{display:flex;gap:10px;flex-wrap:wrap}.sound-detail>.editor-intro{margin-bottom:0}
 @media(max-width:850px){.sounds-layout{grid-template-columns:minmax(0,1fr);gap:14px}.sounds-library{padding:14px}.sound-detail{position:static;padding:14px}.sound-detail .stage svg{max-height:235px}.sound-grid{grid-template-columns:repeat(5,minmax(0,1fr))}.sound-filters{grid-template-columns:1fr}.sound-detail .editor-intro{font-size:12px}.sound-actions button{flex:1;white-space:nowrap}.sound-detail .stage{max-width:400px;margin:10px auto 0}.sound-grid{max-height:210px;overflow-y:auto;padding:3px}.sound-choice{min-height:68px}.sound-choice span{font-size:11px}}
 @media(max-width:380px){.sound-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.nav-btn{padding:10px 7px}.sound-actions{gap:6px}.sound-actions button{padding:10px;font-size:13px}}
-</style></head>
+.holiday-decoration{display:none}
+:root[data-season="holidays"]{
+ --paper:#f8f2e9;--card:#fffdf8;--line:#e4d8c8;--green:#285541;--light:#e8eee4;
+ --accent:#a0464e;--shadow:0 8px 32px #523b2510;
+ background:radial-gradient(ellipse at 92% 3%,#efdcd6 0,transparent 36rem),var(--paper);
+}
+[data-season="holidays"] header{
+ border-image:linear-gradient(90deg,#285541 15%,#b18a4d 50%,#983d49 85%) 1;
+ background:#fffdf780;
+}
+[data-season="holidays"] .brand-icon{background:#903845}
+[data-season="holidays"] h1 em{color:#903845}
+[data-season="holidays"] .stage{background:radial-gradient(ellipse at 55% 40%,#fffdfa,#f4e9e3)}
+[data-season="holidays"] textarea,[data-season="holidays"] .transport{background:#fcf8f1}
+[data-season="holidays"] .note{background:#f3e7dd}
+[data-season="holidays"] .holiday-decoration{display:inline}
+[data-season="holidays"] .avatar-jumper{fill:var(--holiday-knit)}
+[data-season="holidays"] .avatar-sleeve{fill:#903845}
+</style>
+<script id="seasonal-theme">
+(function () {
+function updateSeasonalTheme() {
+ const today = new Date();
+ const holidays = today.getMonth() === 11 || (today.getMonth() === 0 && today.getDate() <= 6);
+ document.documentElement.dataset.season = holidays ? 'holidays' : 'regular';
+ document.querySelector('meta[name="theme-color"]').content = holidays ? '#903845' : '#315d49';
+}
+updateSeasonalTheme();
+document.addEventListener('visibilitychange', updateSeasonalTheme);
+})();
+</script></head>
 <body>
 <header><div class="wrap topbar"><div class="brand"><div class="brand-icon" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 18V8m4 10V4m4 14V7M5 14v3a7 7 0 0 0 14 0v-5"/></svg></div><div><div class="brand-word">lumi</div><small>Atelier LPC</small></div></div><nav aria-label="Navigation principale"><button class="nav-btn" data-view="simulator" aria-current="page">Simuler</button><button class="nav-btn" data-view="sounds">Les sons</button><button class="nav-btn" data-view="reference">Les cl&eacute;s</button><button class="nav-btn" data-view="help">Guide</button></nav><span class="tag">V0 &middot; Prototype</span></div></header>
 <main class="wrap">
@@ -182,8 +212,31 @@ details.bottom-note{padding:16px 0 30px}details.bottom-note summary{font-size:12
     }).join('');
   }
   function normalizeText(text){return text.toLowerCase().normalize('NFC').replace(/[\u2019\u2018]/g,"'").replace(/\s+/g,' ').trim();}
+  // French pronunciations of common loanwords. A spelling suffix alone cannot distinguish
+  // « parking » from « poing » or predict the French vowel in « camping ».
+  const ingWords = {
+    bowling:'boliŋ', briefing:'bʁifiŋ', camping:'kɑ̃piŋ', casting:'kastiŋ',
+    coaching:'kɔtʃiŋ', cocooning:'kukuniŋ', coworking:'kɔwœʁkiŋ',
+    dressing:'dʁɛsiŋ', feeling:'filiŋ', footing:'futiŋ',
+    jogging:'dʒɔgiŋ', karting:'kaʁtiŋ', lifting:'liftiŋ', listing:'listiŋ',
+    marketing:'maʁkətiŋ', meeting:'mitiŋ', parking:'paʁkiŋ', ping:'piŋ',
+    planning:'planiŋ', pressing:'pʁɛsiŋ', pudding:'pudiŋ', rafting:'ʁaftiŋ',
+    ring:'ʁiŋ', running:'ʁœniŋ', shopping:'ʃɔpiŋ',
+    smoking:'smɔkiŋ', sponsoring:'spɔnsɔʁiŋ', streaming:'stʁimiŋ',
+    timing:'tajmiŋ', trekking:'tʁɛkiŋ', zapping:'zapiŋ',
+  };
+  function ingPronunciation(word){
+    const singular=word.toLowerCase().replace(/s$/,'');
+    return Object.hasOwn(ingWords,singular) ? ingWords[singular] : undefined;
+  }
+  function ingReplacements(text){
+    return [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].flatMap(({0:word,index})=>{
+      const ipa=ingPronunciation(word);
+      return ipa ? [{start:index,end:index+word.length,ipa}] : [];
+    });
+  }
   function connectedIpa(input,schwa){const ipa=encode(input,schwa).map(k=>k.ipa+(k.pauseAfter?'| ':k.wordAfter?' ':'')).join('').trim();return ipa+(/[|.!?,;:]\s*$/.test(input)&&ipa&&!ipa.endsWith('|')?'|':'');}
-  root.LPC={connectedIpa,SHAPES,POSITIONS,tokenize,encode,glideTokens,glides,normalizeText};
+  root.LPC={connectedIpa,SHAPES,POSITIONS,tokenize,encode,glideTokens,glides,normalizeText,ingPronunciation,ingReplacements};
   if(typeof module!=='undefined') module.exports=root.LPC;
 })(typeof window!=='undefined'?window:globalThis);
 </script><script>/* Original, parameterized dorsal articulated hand drawings; not copies of ALPC artwork. */
@@ -233,7 +286,7 @@ details.bottom-note{padding:16px 0 30px}details.bottom-note summary{font-size:12
   function hand(shape,forearm=false,prefix=''){
     const p=pose(shape),id=name=>prefix?` id="${prefix+name}"`:'';
     const tube=(points,name,width=13)=>`<path${id(name+'-outline')} d="${path(points)}" fill="none" stroke="${line}" stroke-width="${width+3}" stroke-linecap="round" stroke-linejoin="round"/><path${id(name+'-skin')} d="${path(points)}" fill="none" stroke="${skin}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"/>`;
-    let svg=forearm?`<g transform="translate(142 0) scale(-1 1)"><path d="M40 153 L29 254 Q54 267 89 253 L76 153Z" fill="${skin}" stroke="${line}" stroke-width="1.8"/><path d="M31 228 Q57 237 85 227 L89 270 L25 270Z" fill="#638778"/></g>`:'';
+    let svg=forearm?`<g transform="translate(142 0) scale(-1 1)"><path d="M40 153 L29 254 Q54 267 89 253 L76 153Z" fill="${skin}" stroke="${line}" stroke-width="1.8"/><path class="avatar-sleeve" d="M31 228 Q57 237 85 227 L89 270 L25 270Z" fill="#638778"/></g>`:'';
     svg+='<g data-hand-surface="dorsal">';
     // The folded thumb is occluded by the back of the hand, not hanging below it.
     svg+=`<g data-finger="thumb"><title>Pouce</title>${tube(p.thumb,'thumb',14)}</g>`;
@@ -344,7 +397,18 @@ details.bottom-note{padding:16px 0 30px}details.bottom-note summary{font-size:12
     if(s<marks.end+.1)return last;
     return mixMouth(last,rest,ease((s-marks.end-.1)/.2));
   }
-  function avatar(){return `<svg id="avatar-svg" viewBox="0 0 560 430" role="img" aria-labelledby="avatar-title avatar-desc"><title id="avatar-title">D\u00e9monstration des cl\u00e9s LPC</title><desc id="avatar-desc">Visage fixe et main droite vue de dos. Les mouvements sont sch\u00e9matiques ; la bouche suit les sons de fa\u00e7on sch\u00e9matique.</desc><defs><radialGradient id="halo"><stop stop-color="#ecdfc9" stop-opacity=".6"/><stop offset="1" stop-color="#ecdfc9" stop-opacity="0"/></radialGradient><clipPath id="clip"><rect width="560" height="430" rx="22"/></clipPath></defs><g clip-path="url(#clip)"><ellipse cx="311" cy="218" rx="204" ry="196" fill="url(#halo)"/><ellipse cx="316" cy="418" rx="147" ry="11" fill="#d9d5c5" opacity=".55"/><g id="avatar-mirror"><path d="M161 446 Q167 376 211 364 L278 342 L355 342 L423 367 Q459 383 470 446Z" fill="#769183"/><path d="M278 284 L277 336 Q274 348 258 353 Q314 397 375 352 Q357 347 356 336 L355 282" fill="#e3b797" stroke="#bc8e73" stroke-width="1.7"/><path d="M277 302 Q315 325 356 300 L354 318 Q316 343 278 318Z" fill="#c99a7f" opacity=".42"/><ellipse cx="232" cy="207" rx="14" ry="25" fill="#e3b797"/><ellipse cx="400" cy="207" rx="14" ry="25" fill="#e3b797"/><path d="M231 162 Q222 89 269 68 Q321 42 373 78 Q404 98 403 165 L392 229 Q380 283 335 300 Q316 307 298 299 Q251 282 239 231Z" fill="#edc4a3" stroke="#bc8e73" stroke-width="1.6"/><path d="M232 184 Q211 145 228 104 Q237 65 271 63 Q309 38 349 55 Q398 61 408 114 Q416 146 400 187 L389 139 Q351 151 309 103 Q281 140 245 140Z" fill="#52463a"/><path d="M243 93 Q276 52 324 64" fill="none" stroke="#73604a" stroke-width="5" stroke-linecap="round" opacity=".5"/><path d="M263 173 Q276 166 289 173 M346 173 Q359 165 373 171" fill="none" stroke="#725643" stroke-width="4" stroke-linecap="round"/><path d="M263 190 Q277 183 290 191 M345 191 Q359 182 373 190" fill="none" stroke="#6d5543" stroke-width="2" stroke-linecap="round"/><ellipse cx="278" cy="189" rx="3.8" ry="5" fill="#414138"/><ellipse cx="360" cy="189" rx="3.8" ry="5" fill="#414138"/><path d="M318 190 L312 219 Q318 224 326 219" fill="none" stroke="#bd8e70" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="264" cy="219" rx="17" ry="10" fill="#d99d81" opacity=".24"/><ellipse cx="375" cy="219" rx="17" ry="10" fill="#d99d81" opacity=".24"/>${mouthMarkup()}<g id="reference-points"></g><g id="animated-hand"><g id="hand-art"></g></g></g></g></svg>`;}
+  function avatar(){return `<svg id="avatar-svg" viewBox="0 0 560 430" role="img" aria-labelledby="avatar-title avatar-desc"><title id="avatar-title">D\u00e9monstration des cl\u00e9s LPC</title><desc id="avatar-desc">Visage fixe et main droite vue de dos. Les mouvements sont sch\u00e9matiques ; la bouche suit les sons de fa\u00e7on sch\u00e9matique.</desc><defs><radialGradient id="halo"><stop stop-color="#ecdfc9" stop-opacity=".6"/><stop offset="1" stop-color="#ecdfc9" stop-opacity="0"/></radialGradient>
+    <pattern id="holiday-knit" width="48" height="62" y="352" patternUnits="userSpaceOnUse">
+      <path d="M0 0H48V62H0Z" fill="#a84350"/>
+      <path d="M0 3H48M0 57H48" stroke="#7d2939" stroke-width="3"/>
+      <path d="M0 11H48M0 49H48" stroke="#f4d9af" stroke-width="2" stroke-dasharray="3 3"/>
+      <path d="M24 18v24m-12-12h24m-20-8 16 16m0-16L16 38m4-18 4 4 4-4m-8 20 4-4 4 4" fill="none" stroke="#fff1d5" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="m3 30 3-3 3 3-3 3Zm36 0 3-3 3 3-3 3Z" fill="#f3c982"/>
+    </pattern>
+    <clipPath id="clip"><rect width="560" height="430" rx="22"/></clipPath></defs><g clip-path="url(#clip)"><ellipse cx="311" cy="218" rx="204" ry="196" fill="url(#halo)"/><ellipse cx="316" cy="418" rx="147" ry="11" fill="#d9d5c5" opacity=".55"/><g class="holiday-decoration" aria-hidden="true" fill="none" stroke="#a9625b" stroke-width="1.7" stroke-linecap="round" opacity=".63">
+      <path d="M116 80v24m-12-12h24m-20-8 16 16m0-16-16 16M457 108v24m-12-12h24m-20-8 16 16m0-16-16 16M78 157v14m-7-7h14m415 17v16m-8-8h16"/>
+      <path d="M163 62h.1m-20 66h.1m301-55h.1m38 80h.1m-364 55h.1" stroke="#a87d45" stroke-width="5"/>
+    </g><g id="avatar-mirror"><path class="avatar-jumper" style="--holiday-knit:url(#holiday-knit)" d="M161 446 Q167 376 211 364 L278 342 L355 342 L423 367 Q459 383 470 446Z" fill="#769183"/><path d="M278 284 L277 336 Q274 348 258 353 Q314 397 375 352 Q357 347 356 336 L355 282" fill="#e3b797" stroke="#bc8e73" stroke-width="1.7"/><path d="M277 302 Q315 325 356 300 L354 318 Q316 343 278 318Z" fill="#c99a7f" opacity=".42"/><ellipse cx="232" cy="207" rx="14" ry="25" fill="#e3b797"/><ellipse cx="400" cy="207" rx="14" ry="25" fill="#e3b797"/><path d="M231 162 Q222 89 269 68 Q321 42 373 78 Q404 98 403 165 L392 229 Q380 283 335 300 Q316 307 298 299 Q251 282 239 231Z" fill="#edc4a3" stroke="#bc8e73" stroke-width="1.6"/><path d="M232 184 Q211 145 228 104 Q237 65 271 63 Q309 38 349 55 Q398 61 408 114 Q416 146 400 187 L389 139 Q351 151 309 103 Q281 140 245 140Z" fill="#52463a"/><path d="M243 93 Q276 52 324 64" fill="none" stroke="#73604a" stroke-width="5" stroke-linecap="round" opacity=".5"/><path d="M263 173 Q276 166 289 173 M346 173 Q359 165 373 171" fill="none" stroke="#725643" stroke-width="4" stroke-linecap="round"/><path d="M263 190 Q277 183 290 191 M345 191 Q359 182 373 190" fill="none" stroke="#6d5543" stroke-width="2" stroke-linecap="round"/><ellipse cx="278" cy="189" rx="3.8" ry="5" fill="#414138"/><ellipse cx="360" cy="189" rx="3.8" ry="5" fill="#414138"/><path d="M318 190 L312 219 Q318 224 326 219" fill="none" stroke="#bd8e70" stroke-width="2.2" stroke-linecap="round"/><ellipse cx="264" cy="219" rx="17" ry="10" fill="#d99d81" opacity=".24"/><ellipse cx="375" cy="219" rx="17" ry="10" fill="#d99d81" opacity=".24"/>${mouthMarkup()}<g id="reference-points"></g><g id="animated-hand"><g id="hand-art"></g></g></g></g></svg>`;}
   root.LPCVisual={hand,handSVG,anchor,avatar,pose,mixPose,anchorFor,createAnimator,fingerOrder,frameFor,visemeFor,visemeOf,mixMouth,mouthPaths,mouthAt,createMouth};
 })(window);
 </script><script>/* Machine-generated offline examples. See generate_data.py. */
@@ -580,8 +644,12 @@ function offlinePhonemize(text){
  const clitics={l:'l',d:'d',t:'t',m:'m',s:'s',j:'\u0292',n:'n',c:'s',qu:'k'};
  for(const word of tokens){
  if(/^[.,!?;:]$/.test(word)){sounds.push('|');continue;}
- let value=LPC_DATA.words[word];
- if(!value && word.includes("'")){const [first,...rest]=word.split("'");const other=rest.join("'");if(clitics[first] && LPC_DATA.words[other])value=clitics[first]+' '+LPC_DATA.words[other];}
+ let value=window.LPC.ingPronunciation(word)||LPC_DATA.words[word];
+ if(!value && word.includes("'")){
+ const first=word.slice(0,word.indexOf("'")),other=word.slice(first.length+1);
+ const borrowed=window.LPC.ingPronunciation(other),tail=borrowed||LPC_DATA.words[other];
+ if(clitics[first]&&tail)value=clitics[first]+(borrowed?'':' ')+tail;
+ }
  if(!value){if(!unknown.includes(word))unknown.push(word);}else sounds.push(value);
  }
  if(unknown.length)throw new Error('Hors lexique : '+unknown.slice(0,8).join(', ')+(unknown.length>8?'\u2026':'')+'. Ouvre Lumi via son serveur pour le texte libre, ou saisis directement les phon\u00e8mes ci-dessous.');
@@ -606,6 +674,10 @@ async function prepare(){
  if(req!==state.request)return;
  state.speechModule=speechModule;
  result={ipa:packet.ipa,packet,source:'Prononciation automatique à vérifier. Les sons suivent les clés affichées.'};
+ }else if(speechAvailable()&&window.LPC.ingReplacements(text).length){
+ const speechModule=await import('./speech-sync.mjs');
+ if(req!==state.request)return;
+ result={ipa:await speechModule.phonemize(text,window.LPC,schwa()),source:'eSpeak NG · prononciation locale à vérifier.',engineMode:'eSpeak NG · phonétisation locale'};
  }else if(state.mode==='server'){
  const response=await fetch('/api/phonemize',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({text}),signal:AbortSignal.timeout(12000)});
  const data=await response.json();if(!response.ok)throw new Error(data.error||'Le moteur phon\u00e9tique n\u2019a pas r\u00e9pondu.');
@@ -613,6 +685,7 @@ async function prepare(){
  }else result=offlinePhonemize(text);
  if(req!==state.request)return;
  $('ipa').value=window.LPC.connectedIpa(glides(result.ipa),schwa());buildKeys(result.source);
+ if(result.engineMode)$('engine-mode').textContent=result.engineMode;
  if(result.packet){state.keys=result.packet.keys;state.voiceData=result.packet;$('engine-mode').textContent=(result.packet.voice||'eSpeak NG')+' · voix locale';renderSequence();renderCurrent();if(result.packet.warning)notify(result.source+' '+result.packet.warning);}
  }catch(error){
  if(req!==state.request)return;

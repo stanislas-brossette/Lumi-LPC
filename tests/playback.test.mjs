@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 import { createEspeak, encodeWav } from '@spelling-creator/spellophone';
-import { timelineFromEvents, keyAtTime, didacticAudio, synthesizeKeysWithEngine, keyToMnemonic } from '../speech-sync.mjs';
+import { timelineFromEvents, synthesizeText, naturalAudio, keyAtTime, didacticAudio, synthesizeKeysWithEngine, keyToMnemonic } from '../speech-sync.mjs';
 
 const html = readFileSync('Lumi-LPC-V0.html', 'utf8');
 const encoder = {};
@@ -37,6 +37,19 @@ test('default learning playback is substantially slower than ordinary synthesis'
   const normal = engine.synthesize(text, { rate: 175 });
   const natural = packet(text);
   assert.ok(didacticAudio(natural.result, natural, encodeWav).duration / 0.5 > normal.duration * 3);
+});
+
+test('French loanwords in -ing use LPC sounds and retain the original word positions', () => {
+  const text = 'Après le jogging, les parkings et le poing.';
+  const { timeline, result } = synthesizeText(text, engine, encoder.LPC, 'œ');
+  const words = timeline.words.map(({ start }, i) => text.slice(start, timeline.words[i + 1]?.start).trim());
+  assert.deepEqual(words, ['Après', 'le', 'jogging,', 'les', 'parkings', 'et', 'le', 'poing.']);
+  const sound = word => timeline.phones.filter(phone => phone.word === words.indexOf(word)).map(phone => phone.sound).join('');
+  assert.equal(sound('jogging,'), 'dʒɔgiŋ');
+  assert.equal(sound('parkings'), 'paʁkiŋ');
+  assert.equal(sound('poing.'), 'pwɛ̃');
+  assert.ok(timeline.keys.some(key => key.c === 'ŋ' && key.shape === 8));
+  assert.equal(naturalAudio(result, timeline, encodeWav).clips.length, timeline.keys.length);
 });
 
 test('consonant-vowel keys start at their consonant, including across connected words', () => {
@@ -81,6 +94,12 @@ function app(stored = null, reducedMotion = true) {
   return { ...a, get, frames, timers, audios, revoked, context, body, nav, drawing, saved:()=>saved,
     frame() { const [id, fn] = frames.entries().next().value; frames.delete(id); fn(); } };
 }
+
+test('the standalone lexicon handles common loanwords in -ing and their plurals', () => {
+  const { offlinePhonemize } = app();
+  const { ipa } = offlinePhonemize('Parking, campings et shopping.');
+  assert.equal(encoder.LPC.connectedIpa(ipa), 'paʁkiŋ| kɑ̃piŋe ʃɔpiŋ');
+});
 
 test('speed defaults to 1 and preserves saved playback preferences', () => {
   assert.equal(app().state.speed, 1);
