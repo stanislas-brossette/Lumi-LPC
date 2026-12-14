@@ -74,10 +74,52 @@ async function engine() {
   }).catch(error => { ready = undefined; throw error; });
   return ready;
 }
+export function synthesizeText(text, espeak, LPC, schwa) {
+  const replacements = LPC.ingReplacements(text);
+  const options = { rate: 175, phonemes: replacements.length > 0, ssml: false };
+  let input = text;
+  const sourceOffsets = [];
+  if (replacements.length) {
+    input = '';
+    let cursor = 0;
+    function appendText(end) {
+      for (const char of text.slice(cursor, end)) {
+        sourceOffsets.push(cursor);
+        // Only Lumi's substitutions can introduce inline eSpeak phonemes.
+        input += char === '[' || char === ']' ? ' ' : char;
+        cursor += char.length;
+      }
+    }
+    for (const { start, end, ipa } of replacements) {
+      appendText(start);
+      // Separate mnemonics so /d/ + /ʒ/ and /t/ + /ʃ/ keep distinct onsets.
+      const mnemonic = LPC.tokenize(ipa).tokens.map(sound => frenchSounds[sound]).join('|');
+      const inline = '[[' + mnemonic + ']]';
+      input += inline;
+      for (let i = 0; i < inline.length; i++) sourceOffsets.push(start);
+      cursor = end;
+    }
+    appendText(text.length);
+    // Reset the voice before mixing French text with explicit French phonemes.
+    espeak.setVoice('fr');
+  }
+  const result = espeak.synthesize(input, options);
+  if (replacements.length) {
+    for (const event of result.events) {
+      if (event.type === 'word') event.textPosition = sourceOffsets[event.textPosition - 1] + 1;
+    }
+  }
+  return { result, timeline: timelineFromEvents(result, LPC, schwa) };
+}
+
+export async function phonemize(text, LPC, schwa) {
+  const { espeak } = await engine();
+  return synthesizeText(text, espeak, LPC, schwa).timeline.ipa;
+}
+
 export async function synthesize(text, LPC, schwa, options = {}) {
   const { espeak, encodeWav } = await engine();
-  const result = espeak.synthesize(text, { rate: 175, phonemes: false, ssml: false });
-  const timeline = timelineFromEvents(result, LPC, schwa);
+  const { result, timeline } = synthesizeText(text, espeak, LPC, schwa);
   if (options.mode === 'natural') {
     const packet = await continuousVoice(timeline.keys, encodeWav, () => naturalAudio(result, timeline, encodeWav));
     return { ...packet, ipa: timeline.ipa, text, words: timeline.words };
@@ -226,7 +268,7 @@ export async function synthesizePronunciation(ipa, LPC, schwa, options = {}) {
 // A small, pre-generated neural voice bank. eSpeak still determines the text's
 // phonemes; automatic and manually corrected keys use these same audio units.
 // No neural model, remote TTS API or AudioContext is needed during playback.
-const VOICE_BANK_VERSION = '0.4.7';
+const VOICE_BANK_VERSION = '0.4.8';
 let bankReady;
 export function readVoiceBank(manifest, buffer) {
   const view = new DataView(buffer);

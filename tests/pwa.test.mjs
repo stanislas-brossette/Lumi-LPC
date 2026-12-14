@@ -31,6 +31,20 @@ test('service worker cache name follows the app and voice versions', () => {
   assert.ok(readFileSync('speech-sync.mjs','utf8').includes("const VOICE_BANK_VERSION = '"+pkg.version+"';"));
 });
 
+test('the holiday appearance follows the local calendar across New Year', () => {
+  const script = html.match(/<script id="seasonal-theme">([\s\S]*?)<\/script>/)[1];
+  for (const [month, day, season] of [[10, 30, 'regular'], [11, 1, 'holidays'], [11, 31, 'holidays'], [0, 6, 'holidays'], [0, 7, 'regular']]) {
+    const root = { dataset: {} }, themeColor = {};
+    const date = new Date(2026, month, day);
+    vm.runInNewContext(script, {
+      Date: function () { return date; },
+      document: { documentElement: root, querySelector: () => themeColor, addEventListener() {} },
+    });
+    assert.equal(root.dataset.season, season);
+    assert.equal(themeColor.content, season === 'holidays' ? '#903845' : '#315d49');
+  }
+});
+
 function worker() {
   const handlers = {}, stores = new Map(), fetched = [];
   let online = true;
