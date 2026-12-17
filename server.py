@@ -30,7 +30,8 @@ STATIC = {
 def phonemize(text, engine):
     result = subprocess.run(
         [engine, '-q', '-b', '1', '-v', 'fr-fr', '--ipa', '--stdin'],
-        input=text, capture_output=True, text=True, encoding='utf-8',
+        # eSpeak NG 1.51 can drop the last character of an unterminated stdin line.
+        input=text + '\n', capture_output=True, text=True, encoding='utf-8',
         timeout=8, check=True,
     )
     ipa = result.stdout.strip()
