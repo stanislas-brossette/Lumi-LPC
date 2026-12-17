@@ -97,6 +97,14 @@ for (const ipa of JSON.parse(fs.readFileSync(0, 'utf8'))) {
 '''
         subprocess.run(['node', '-e', script], input=json.dumps(ipas), text=True, check=True)
 
+    def test_unpunctuated_le_and_le_soleil_brille(self):
+        for phrase in ('Le', 'Le soleil brille'):
+            with self.subTest(phrase=phrase), self.post({'text': phrase}) as response:
+                ipa = json.load(response)['ipa'].replace('ˈ', '')
+                self.assertTrue(ipa.startswith('lə'), ipa)
+                if phrase.endswith('brille'):
+                    self.assertTrue(ipa.endswith('bʁij'), ipa)
+
     def test_text_is_not_a_command(self):
         from unittest.mock import patch
         from server import phonemize
@@ -104,7 +112,7 @@ for (const ipa of JSON.parse(fs.readFileSync(0, 'utf8'))) {
             run.return_value.stdout = 'bɔ̃ʒuʁ'
             text = '--help $(touch /tmp/lumi-must-not-exist)'
             phonemize(text, '/usr/bin/espeak-ng')
-            self.assertEqual(run.call_args.kwargs['input'], text)
+            self.assertEqual(run.call_args.kwargs['input'], text + '\n')
             self.assertNotIn(text, run.call_args.args[0])
             self.assertNotIn('shell', run.call_args.kwargs)
 

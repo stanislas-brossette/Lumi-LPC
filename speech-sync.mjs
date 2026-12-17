@@ -11,7 +11,7 @@ export function timelineFromEvents(result, LPC, schwa) {
     }
     // eSpeak writes /ɥ/ as /y/; same phoneme count, so onsets stay aligned.
     LPC.glideTokens(phonemes.map(p => p.sound)).forEach((sound, i) => { phonemes[i].sound = sound; });
-    const ipa = phonemes.map(p => p.sound).join('');
+    const ipa = phonemes.map(p => p.isSchwa ? 'ə' : p.sound).join('');
     const group = LPC.encode(ipa, schwa);
     let consumed = 0;
     for (const key of group) {
@@ -33,11 +33,14 @@ export function timelineFromEvents(result, LPC, schwa) {
     if (event.type === 'end') flush(true);
     if (event.type !== 'phoneme') continue;
     if (!event.phoneme) { flush(true); continue; }
-    const { tokens, unknown } = LPC.tokenize(event.phoneme, schwa);
+    const { tokens, unknown } = LPC.tokenize(event.phoneme, 'ə');
     if (unknown.length) throw new Error('Son vocal non pris en charge : ' + unknown.join(' '));
     const sounds = tokens.filter(t => t !== '|' && t !== '¦');
     // A multi-part engine event has a single onset; never invent extra times.
-    sounds.forEach((sound, i) => phonemes.push({ sound, raw: (i === 0 ? event.phoneme.match(/^[ˈˌ]/)?.[0] || '' : '') + sound, time: event.sample / result.sampleRate }));
+    sounds.forEach((token, i) => {
+      const sound = token === 'ə' ? schwa ?? 'œ' : token;
+      phonemes.push({ sound, isSchwa: token === 'ə', raw: (i === 0 ? event.phoneme.match(/^[ˈˌ]/)?.[0] || '' : '') + sound, time: event.sample / result.sampleRate });
+    });
   }
   flush();
   if (!keys.length || times.some((time, i) => !Number.isFinite(time) || time < 0 || time > result.duration || (i && time < times[i - 1]))) {
@@ -54,7 +57,7 @@ export function timelineFromEvents(result, LPC, schwa) {
       onsets.push(times[i]);i++;
     }else{joined.push(left);onsets.push(times[i]);}
   }
-  const ipa=joined.map(k=>k.ipa+(k.pauseAfter?'| ':k.wordAfter?' ':'')).join('').trim();
+  const ipa=LPC.keysToIpa(joined);
   return { keys:joined, times:onsets, words, phones, ipa };
 
 }

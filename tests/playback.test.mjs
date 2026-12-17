@@ -95,6 +95,30 @@ function app(stored = null, reducedMotion = true) {
     frame() { const [id, fn] = frames.entries().next().value; frames.delete(id); fn(); } };
 }
 
+test('ALPC places « le » on the cheekbone without changing its audio or « la »', () => {
+  for (const text of ['Le', 'Le soleil brille.', 'Regarde le chat.']) {
+    const { keys, ipa } = packet(text);
+    const index = keys.findIndex(k => k.ipa === 'lœ');
+    assert.ok(index >= 0, text);
+    assert.equal(keys[index].code, '6-b', text);
+    assert.equal(encoder.LPC.encode(ipa)[index].code, '6-b', 'editing preserves the gesture');
+  }
+  assert.equal(packet('La lune brille.').keys[0].code, '6-s');
+  const codes = (ipa, schwa) => Array.from(encoder.LPC.encode(ipa, schwa), k => k.code);
+  assert.deepEqual(codes('ʒə- lə- la | lˈə-.'), ['1-s', '6-b', '6-s', '6-b']);
+  assert.deepEqual(codes('lə ləve lœ lœʁ'), ['6-b', '6-s', '2-t', '6-s', '6-s', '3-s']);
+  assert.deepEqual(codes('lə la də', 'ø'), ['6-b', '6-s', '1-b']);
+});
+
+test('standalone reader shows the cheekbone for « Le soleil brille »', async () => {
+  const a = app({ voice: false });
+  a.get('phrase').value = 'Le soleil brille';
+  await a.prepare();
+  assert.equal(a.state.keys[0]?.code, '6-b');
+  assert.equal(a.get('current-meta').textContent, 'Configuration 6 · Pommette');
+  assert.match(a.get('reference-points').innerHTML, /class="pulse" cx="254" cy="211"/);
+});
+
 test('the standalone lexicon handles common loanwords in -ing and their plurals', () => {
   const { offlinePhonemize } = app();
   const { ipa } = offlinePhonemize('Parking, campings et shopping.');
